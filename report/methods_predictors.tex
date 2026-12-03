@@ -1,0 +1,42 @@
+% Methods: link predictors (P3). Include with \input{methods_predictors}.
+% Requires amsmath. Citation keys need matching entries in the group's .bib file.
+\subsection{Link predictors}
+
+Let $G = (V, E)$ denote the observed graph, i.e.\ the network after the hidden
+friendships have been removed. For a student $u \in V$, $\Gamma(u)$ is the set of
+neighbors of $u$ in $G$ and $k_u = |\Gamma(u)|$ is its degree. The candidate set
+consists of every unordered pair $\{u, v\}$ with $u \neq v$ and $\{u, v\} \notin E$;
+observed friendships are never candidates. Each method assigns a score $s(u, v)$
+to every candidate pair, and candidates are ranked by decreasing score. We use
+four standard similarity indices~\cite{libennowell2007link}:
+\begin{align}
+  s_{\mathrm{CN}}(u, v)  &= |\Gamma(u) \cap \Gamma(v)|, \\
+  s_{\mathrm{J}}(u, v)   &= \frac{|\Gamma(u) \cap \Gamma(v)|}{|\Gamma(u) \cup \Gamma(v)|}, \\
+  s_{\mathrm{AA}}(u, v)  &= \sum_{z \in \Gamma(u) \cap \Gamma(v)} \frac{1}{\log k_z}, \\
+  s_{\mathrm{PA}}(u, v)  &= k_u \, k_v .
+\end{align}
+Common neighbors (CN) counts the friends that $u$ and $v$ share. The Jaccard
+coefficient (J) divides that count by the size of the union of their
+neighborhoods, so a shared friend counts for more when $u$ and $v$ have few
+friends in total. Adamic--Adar (AA)~\cite{adamic2003friends} weights each shared
+friend $z$ by $1/\log k_z$ (natural logarithm), so a shared friend with few friends counts for more
+than a shared friend with many. Preferential attachment (PA) ignores overlap
+and scores a pair by the product of the two degrees, so it ranks pairs of
+high-degree students first.
+
+All scores are computed from $G$ alone; hidden friendships do not enter any
+degree or neighbor set. A pair with no shared friend receives
+$s_{\mathrm{CN}} = s_{\mathrm{J}} = s_{\mathrm{AA}} = 0$, and a pair involving an
+isolated student receives a score of $0$ under all four methods. When
+$\Gamma(u) \cup \Gamma(v) = \emptyset$ the Jaccard ratio is undefined, and we set
+$s_{\mathrm{J}}(u, v) = 0$. The Adamic--Adar sum needs no such rule: every
+$z \in \Gamma(u) \cap \Gamma(v)$ is adjacent to both $u$ and $v$, so
+$k_z \geq 2$ and $\log k_z > 0$.
+
+Many candidate pairs share the same score, especially for CN and PA, whose
+scores are integers. We break ties reproducibly. The candidate pairs, listed in
+a fixed order, are shuffled by a pseudorandom permutation generated from a fixed
+seed and then sorted by decreasing score with a stable sort. Pairs with equal
+scores therefore appear in the shuffled order, and the same seed always yields
+the same ranking. None of the four methods has a tuning parameter, so no data
+are used for model selection.
