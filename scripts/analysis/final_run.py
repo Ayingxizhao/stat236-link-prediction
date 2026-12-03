@@ -1,12 +1,10 @@
-"""Final experiment: every school x fraction x repeat x hiding rule x predictor.
+"""Final experiment: one row per school x fraction x repeat x hiding rule x method.
 
 Run from the repository root:
     python3 -m scripts.analysis.final_run
 
-Reuses the hiding rules, predictors and AP evaluation from scripts/repeat/repeat.py.
-Within a repeat, the three hiding rules use the same mask seed (matched repeats),
-and all four predictors score the same observed graph with the same tie seed.
-Writes one long CSV; see results/final/README.md for the columns.
+Uses the hiding rules, predictors and AP function from scripts/repeat/repeat.py.
+Columns are described in results/final/README.md.
 """
 
 import argparse
@@ -46,6 +44,7 @@ def degree_groups(students, edges):
 
 
 def edge_group(edge, label):
+    """'low_low', 'low_high' or 'high_high'."""
     a, b = sorted((label[edge[0]], label[edge[1]]), key=("low", "high").index)
     return f"{a}_{b}"
 
@@ -61,13 +60,13 @@ def random_baseline_ap(students, observed, hidden, seed):
 
 
 def run_one(students, edges, label, count, mask_name, mask_seed, tie_seed):
-    """Hide `count` edges with one rule; return per-predictor results for that observed graph."""
+    """Hide `count` edges with one rule, then score the same observed graph with every method."""
     selected = set(MASKS[mask_name](edges, count, random.Random(mask_seed)))
     hidden = {edges[i] for i in selected}
     observed = [e for i, e in enumerate(edges) if i not in selected]
     n = len(students)
     candidates = n * (n - 1) // 2 - len(observed)
-    k = count
+    k = count  # guesses = number of hidden edges
     group_sizes = Counter(edge_group(e, label) for e in hidden)
     base_random = random_baseline_ap(students, observed, hidden, tie_seed + 1_000_000)
     out = []
@@ -112,7 +111,8 @@ def main() -> None:
             count = int((fraction * len(edges)).to_integral_value(rounding=ROUND_HALF_UP))
             for r in range(1, args.repeats + 1):
                 mask_seed, tie_seed = args.seed + r - 1, args.tie_seed + r - 1
-                for mask_name in MASKS:  # same mask_seed for every rule: matched repeats
+                # Matched repeats: every hiding rule gets the same mask seed in a given repeat.
+                for mask_name in MASKS:
                     for result in run_one(students, edges, label, count, mask_name, mask_seed, tie_seed):
                         rows.append({"school": str(school), "network": network, "hub_weight": hub_weight,
                                      "fraction": str(fraction), "repeat": r, "mask_seed": mask_seed,

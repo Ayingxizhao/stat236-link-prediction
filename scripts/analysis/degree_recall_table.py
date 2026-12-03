@@ -1,8 +1,7 @@
-"""Table of degree-group recall@k by method x hiding rule x degree group for one network type and fraction.
+"""Degree-group recall@k table (method x hiding rule x degree group), from ap_summary.csv.
 
 Run from the repository root after summarize:
     python3 -m scripts.analysis.degree_recall_table
-Reads ap_summary.csv (means over repeats) and writes one long CSV.
 """
 
 import argparse

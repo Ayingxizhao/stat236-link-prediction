@@ -1,6 +1,6 @@
 # Signal check: why pilot AP is near chance (P3)
 
-**Short answer:** the original generator gives neighborhood-based methods almost no signal. Its edges are independent given class and social weight, so clustering is only as high as edge density. Most hidden friendships have no common neighbor, which leaves them tied with most non-edges. Adding triadic closure (branch `p3-predictors`, `--closure 0.5`) raises AP for the three neighborhood methods 14–26 times above chance on the same school.
+**Short answer:** the original generator gives neighborhood-based methods almost no signal. Its edges are independent given class and social weight, so clustering is only as high as edge density. Most hidden friendships have no common neighbor, which leaves them tied with most non-edges. Adding triadic closure (`--closure 0.5`) raises AP for the three neighborhood methods 14–26 times above chance on the same school.
 
 All numbers are for `data/example_school` (seed 42, hub weight 1) with a uniform 10% mask (307 of 3066 friendships hidden, mask seed 123; identical to `data/masks/example_school_random_mask`). That leaves 121,991 candidate pairs.
 
@@ -50,9 +50,9 @@ Mean AP over 3 repeats as a multiple of the random baseline (`results/repeat_clo
 
 In the original schools, any signal came mostly from degree heterogeneity. Only the hub-weight-5 school stands clearly above chance, and there the gain shows up mainly in hub-focused masking. With closure, the three neighborhood methods clearly beat preferential attachment, and the masking rule changes the method ranking. For example, Jaccard is best under low-degree-focused masking (25.8× on hub 1, 34.3× on hub 5), while Adamic–Adar is best under uniform and hub-focused masking.
 
-## Caveats and open decisions for the group
+## Decisions (agreed)
 
-- `--closure 0` (the default) reproduces the existing schools byte for byte, so the current data and pilot stay valid. Nothing is merged to `main`.
-- Closure adds edges only between students who already share a friend. At hub weight 5, the base model then has fewer edges to spread among non-hubs, which leaves **20 isolated students** at closure 0.5 (3 at hub 2, 0 at hub 1; none in the original schools). Isolated students score 0 under every method.
-- The closure level 0.5 was chosen as a moderate value, not fitted to data. Global clustering is 0.11 at c = 0.3 and 0.23 at c = 0.7 (hub 1).
-- With 6 schools, `repeat.py` assigns different seeds to repeats 2–3 than the 3-school pilot did. Repeat-1 rows for the original schools match the pilot exactly.
+- **Closure level:** c = 0.5 is the main setting. It was chosen, not fitted to data; the report should say so. At hub weight 1, global clustering is 0.11 at c = 0.3 and 0.23 at c = 0.7.
+- **Isolated students:** at hub weight 5, closure 0.5 leaves 20 of 500 students isolated (3 at hub 2, 0 at hub 1). We keep them and report the count in the Data section. They have no edges to hide, so they only add zero-score non-edges.
+- **Original schools:** `--closure 0` (the default) reproduces them exactly. They stay in the report as the no-triangle comparison.
+- **Final results:** these numbers come from the 3-repeat pilot. Use `results/final/` for the report.
