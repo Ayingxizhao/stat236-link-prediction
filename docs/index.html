@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hidden Edges, Shifting Winners</title>
+<meta name="description" content="STAT 236 project: how the way edges go missing changes which link-prediction method looks best.">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1dc;
+  --accent: #b4462b; --chip: #f1efea;
+  --m-cn: #4c72b0; --m-jac: #dd8452; --m-aa: #2f8f5b; --m-pa: #8c8c8c;
+  --g-ll: #c98bb9; --g-lh: #7a9cc6; --g-hh: #3b5b8c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --surface: #1c1c1f; --ink: #ececec; --muted: #a3a3a8; --line: #2e2e33;
+    --accent: #ef8a6b; --chip: #26262a;
+    --m-cn: #7ea6e0; --m-jac: #f0a46f; --m-aa: #5cc48a; --m-pa: #9a9aa0;
+    --g-ll: #d9a3cb; --g-lh: #93b4dc; --g-hh: #6c8fc4;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1c1c1f; --ink: #ececec; --muted: #a3a3a8; --line: #2e2e33;
+  --accent: #ef8a6b; --chip: #26262a;
+  --m-cn: #7ea6e0; --m-jac: #f0a46f; --m-aa: #5cc48a; --m-pa: #9a9aa0;
+  --g-ll: #d9a3cb; --g-lh: #93b4dc; --g-hh: #6c8fc4;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 860px; margin: 0 auto; padding: 0 16px 80px; }
+header { padding: 64px 0 32px; border-bottom: 1px solid var(--line); margin-bottom: 40px; }
+.kicker { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.1; margin: 8px 0 16px; letter-spacing: -.02em; }
+h2 { font-size: 26px; margin: 56px 0 12px; letter-spacing: -.01em; }
+h3 { font-size: 18px; margin: 0 0 6px; }
+p { margin: 0 0 14px; }
+.lede { font-size: 20px; color: var(--muted); max-width: 680px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+a { color: var(--accent); }
+code { font: 14px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 28px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.stat b { display: block; font-size: 30px; line-height: 1.1; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 15px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.card p { font-size: 15px; margin: 0; color: var(--muted); }
+.card .formula { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ink); margin: 6px 0 8px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 18px 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-bottom: 14px; }
+.control { display: flex; flex-direction: column; gap: 6px; }
+.control label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button {
+  font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--ink);
+  padding: 6px 12px; cursor: pointer; border-right: 1px solid var(--line);
+}
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); margin: 6px 0 4px; }
+svg text { fill: var(--ink); font-family: inherit; }
+svg .axis { stroke: var(--line); }
+svg .tick { fill: var(--muted); font-size: 12px; }
+.chart-wrap { overflow-x: auto; }
+.chart { width: 100%; min-width: 560px; height: auto; display: block; }
+code { overflow-wrap: anywhere; }
+.note { font-size: 14px; color: var(--muted); margin-top: 8px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; }
+
+.callout { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; margin: 20px 0; }
+ul { padding-left: 20px; }
+li { margin-bottom: 6px; }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="kicker">STAT 236 · Fall 2026 · Course project</div>
+  <h1>Hidden edges, shifting winners</h1>
+  <p class="lede">To test a link-prediction method, you hide some edges and see whether it finds them again. We hid the <em>same number</em> of edges in three different ways. The way we chose them decided which method came out on top.</p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<section>
+  <h2>The question</h2>
+  <p><strong>Link prediction</strong> looks at a network, such as who is friends with whom, and guesses which connections are missing. The usual test removes recorded edges <em>uniformly at random</em> and checks how many the method recovers.</p>
+  <p>Real data rarely go missing at random. Friendships of very popular students might be recorded more reliably, or less reliably, than those of quieter students. So we ask:</p>
+  <p class="callout"><strong>With the same fraction of edges hidden, does hiding them uniformly versus by degree change how accurate the standard methods are, and which one ranks first?</strong></p>
+</section>
+
+<section>
+  <h2>The experiment</h2>
+  <h3>1 · Simulated schools</h3>
+  <p>Each school has 500 students in 4 classes, about 12 friends per student, and 70% of friendships within a class. Triadic closure (friends of friends becoming friends) supplies half of the friendships, so the network has realistic triangles. A <em>hub weight</em> of 1, 2 or 5 makes 20% of students more popular, giving three levels of degree inequality. All data are synthetic; no real students are involved.</p>
+
+  <h3 style="margin-top:22px">2 · Three ways to hide edges</h3>
+  <p>We hide 10%, 20% or 30% of friendships. For an edge between students <i>u</i> and <i>v</i>, let <i>d</i> be the sum of their degrees in the full network.</p>
+  <div class="cards">
+    <div class="card"><h3>Uniform</h3><div class="formula">P(hide) ∝ 1</div><p>Every friendship is equally likely to be hidden. This is the standard test.</p></div>
+    <div class="card"><h3>Hub-focused</h3><div class="formula">P(hide) ∝ d</div><p>Friendships of popular students go missing more often.</p></div>
+    <div class="card"><h3>Low-degree-focused</h3><div class="formula">P(hide) ∝ 1 / d</div><p>Friendships of less-connected students go missing more often.</p></div>
+  </div>
+
+  <h3 style="margin-top:22px">3 · Four predictors</h3>
+  <p>Each method scores every unconnected pair of students using only the remaining network. Higher scores are guessed first. Γ(x) is the set of x’s friends.</p>
+  <div class="cards">
+    <div class="card"><h3><span class="swatch" style="background:var(--m-cn)"></span>Common neighbors</h3><div class="formula">|Γ(u) ∩ Γ(v)|</div><p>How many friends they share.</p></div>
+    <div class="card"><h3><span class="swatch" style="background:var(--m-jac)"></span>Jaccard</h3><div class="formula">|Γ(u) ∩ Γ(v)| / |Γ(u) ∪ Γ(v)|</div><p>The share of their friends that are shared, so it does not reward large friend lists.</p></div>
+    <div class="card"><h3><span class="swatch" style="background:var(--m-aa)"></span>Adamic–Adar</h3><div class="formula">Σ<sub>w ∈ Γ(u)∩Γ(v)</sub> 1 / log |Γ(w)|</div><p>Shared friends, with a less popular shared friend counting for more.</p></div>
+    <div class="card"><h3><span class="swatch" style="background:var(--m-pa)"></span>Preferential attachment</h3><div class="formula">|Γ(u)| · |Γ(v)|</div><p>Popular students are guessed to befriend each other.</p></div>
+  </div>
+
+  <h3 style="margin-top:22px">4 · Scoring</h3>
+  <p>Every unconnected pair is a candidate, about 120,000 per test. Hidden friendships are the right answers. We report <strong>average precision (AP)</strong> over the full ranking, shown as a multiple of a random guesser’s AP. Each setting is repeated 20 times. Within a repeat, the three hiding rules use the same random seed and all four methods see the same network, so comparisons are matched.</p>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <p>Pick a school and a fraction. Bars show mean AP as a multiple of random guessing. Whiskers are 95% intervals across the 20 repeats, and the number is each method’s rank under that hiding rule.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="control"><label id="lab-hub">Degree inequality (hub weight)</label><div class="seg" data-key="hub" aria-labelledby="lab-hub"></div></div>
+      <div class="control"><label id="lab-frac">Fraction hidden</label><div class="seg" data-key="fraction" aria-labelledby="lab-frac"></div></div>
+      <div class="control"><label id="lab-net">Network</label><div class="seg" data-key="network" aria-labelledby="lab-net"></div></div>
+    </div>
+    <div class="legend" id="legend-methods"></div>
+    <div class="chart-wrap"><svg class="chart" id="chart-ap" role="img" aria-label="Average precision by hiding rule and method"></svg></div>
+    <p class="note" id="note-ap"></p>
+  </div>
+
+  <h3 style="margin-top:30px">The flip: Jaccard vs Adamic–Adar</h3>
+  <p>In the schools with triangles, Adamic–Adar leads under uniform and hub-focused hiding in every setting. Under low-degree-focused hiding, Jaccard leads whenever 10% or 20% is hidden. At 30%, Adamic–Adar edges ahead on the hub-2 and hub-5 schools. The table gives the share of the 20 matched repeats in which the two swap order between some pair of hiding rules.</p>
+  <div class="panel table-wrap"><table id="flip-table"></table></div>
+
+  <h3 style="margin-top:30px">Why it flips: who gets found</h3>
+  <p>Each hidden friendship is grouped by its two students’ degrees in the full network: <em>low</em> means at or below the school median and <em>high</em> means above it. Recall@k is the share of hidden friendships in that group that appear among the top-k guesses, where k is the number hidden.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="control"><label id="lab-rule">Hiding rule</label><div class="seg" data-key="rule" aria-labelledby="lab-rule"></div></div>
+    </div>
+    <div class="legend" id="legend-groups"></div>
+    <div class="chart-wrap"><svg class="chart" id="chart-recall" role="img" aria-label="Recall by degree group and method"></svg></div>
+    <p class="note" id="note-recall"></p>
+  </div>
+  <p>Jaccard divides by the size of the friend lists, so pairs of quiet students with a few shared friends rise to the top. It recovers 28–70% of hidden low–low friendships across settings, depending on the school and fraction hidden. No other method exceeds 17%. Adamic–Adar and common neighbors favor well-connected pairs. Shifting <em>which</em> friendships are hidden shifts which method has the easier task.</p>
+
+  <h3 style="margin-top:30px">Does it hold on other networks?</h3>
+  <p>The intervals above reflect only which edges were hidden on one generated school per hub weight. To check the pattern across networks, we generated 5 more schools per hub weight (15 in total) and reran the 10% setting with 20 repeats each. The table shows the top method under each rule.</p>
+  <div class="panel table-wrap"><table id="rep-table"></table></div>
+</section>
+
+<section>
+  <h2>Takeaways</h2>
+  <ul id="takeaways">
+    <li><strong>The hiding rule can reverse the ranking.</strong> With 10% of edges hidden in every case, Adamic–Adar wins under hub-focused hiding on all 15 replicate networks, and Jaccard wins under low-degree-focused hiding on all 15.</li>
+    <li><strong>Uniform hiding is not neutral.</strong> It is one point on a spectrum. Its winner reflects the mix of low- and high-degree edges that it happens to hide.</li>
+    <li><strong>Preferential attachment is weak here</strong> and gets closer to the other methods only when degree inequality is high (hub weight 5). There, with 30% hidden by the hub-focused rule, it overtakes Jaccard.</li>
+    <li><strong>Without triangles, there is little to find.</strong> In schools without triadic closure, the neighborhood methods are barely better than random except at hub weight 5. Switch the Network toggle above to see this.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul>
+    <li>All networks are synthetic. The closure level (0.5) and hub weights were chosen, not fitted to real data.</li>
+    <li>We measure recovery of <em>artificially hidden</em> edges, not prediction of future friendships.</li>
+    <li>The hiding rules are controlled scenarios, not estimates of how any real survey misses friendships.</li>
+    <li>Students left with no friends after hiding are kept, not dropped. At hub weight 5, 20 of 500 students have no friends even before hiding.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Reproduce</h2>
+  <p>All runs use fixed seeds. From the repository root:</p>
+<pre><code>python3 -m scripts.analysis.final_run     # all runs (~7 min)
+python3 -m scripts.analysis.summarize     # summary tables
+python3 -m scripts.web.build_data         # refresh this page's numbers</code></pre>
+  <p class="small muted">Full design notes are in <code>results/final/README.md</code>.</p>
+</section>
+
+<footer>
+  STAT 236: Sparse Inference, Network and Text Analysis · Fall 2026 · Draft page; numbers are read from <code>results/final/</code>.
+</footer>
+</main>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.RESULTS;
+  const METHODS = [
+    ["common_neighbors", "Common neighbors", "--m-cn"],
+    ["jaccard", "Jaccard", "--m-jac"],
+    ["adamic_adar", "Adamic–Adar", "--m-aa"],
+    ["preferential_attachment", "Pref. attachment", "--m-pa"],
+  ];
+  const RULES = [["random", "Uniform"], ["hub_focused", "Hub-focused"], ["low_degree_focused", "Low-degree-focused"]];
+  const GROUPS = [["low_low", "low–low", "--g-ll"], ["low_high", "low–high", "--g-lh"], ["high_high", "high–high", "--g-hh"]];
+  const MNAME = Object.fromEntries(METHODS.map(m => [m[0], m[1]]));
+  const MCOL = Object.fromEntries(METHODS.map(m => [m[0], m[2]]));
+  const state = { hub: 1, fraction: 0.1, network: "closure50", rule: "low_degree_focused" };
+  const OPTIONS = {
+    hub: [[1, "1 (low)"], [2, "2"], [5, "5 (high)"]],
+    fraction: [[0.1, "10%"], [0.2, "20%"], [0.3, "30%"]],
+    network: [["closure50", "With triangles"], ["original", "Without"]],
+    rule: RULES,
+  };
+  const NS = "http://www.w3.org/2000/svg";
+  const css = v => `var(${v})`;
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const pick = (rule, method) => D.summary.find(r =>
+    r.network === state.network && r.hub === state.hub && r.fraction === state.fraction &&
+    r.rule === rule && r.method === method);
+
+  // Headline stats from the replicate networks.
+  const reps = D.replicates;
+  const hubWins = reps.filter(r => r.winner.hub_focused === "adamic_adar").length;
+  const lowWins = reps.filter(r => r.winner.low_degree_focused === "jaccard").length;
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><b>${hubWins} / ${reps.length}</b><span>simulated networks where Adamic–Adar wins under hub-focused hiding (10% hidden)</span></div>
+    <div class="stat"><b>${lowWins} / ${reps.length}</b><span>simulated networks where Jaccard wins under low-degree-focused hiding (10% hidden)</span></div>
+    <div class="stat"><b>4,320</b><span>matched runs: 6 schools × 3 fractions × 3 rules × 4 methods × 20 repeats</span></div>`;
+
+  // Segmented controls.
+  document.querySelectorAll(".seg").forEach(seg => {
+    const key = seg.dataset.key;
+    OPTIONS[key].forEach(([value, label]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      b.setAttribute("aria-pressed", String(state[key] === value));
+      b.addEventListener("click", () => {
+        state[key] = value;
+        seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+        render();
+      });
+      seg.appendChild(b);
+    });
+  });
+  const legend = (id, items) => {
+    document.getElementById(id).innerHTML = items.map(([, label, c]) =>
+      `<span><span class="swatch" style="background:${css(c)}"></span>${label}</span>`).join("");
+  };
+  legend("legend-methods", METHODS);
+  legend("legend-groups", GROUPS);
+
+  function niceMax(v) {
+    const step = v > 40 ? 10 : v > 20 ? 5 : v > 8 ? 2 : 1;
+    return Math.ceil(v / step) * step || 1;
+  }
+
+  function drawAP() {
+    const svg = document.getElementById("chart-ap");
+    svg.replaceChildren();
+    const W = 800, left = 150, right = 56, barH = 16, gap = 4, groupGap = 22, top = 8;
+    const rows = RULES.map(([rule, label]) => ({ rule, label, items: METHODS.map(([m]) => pick(rule, m)) }));
+    const maxV = niceMax(Math.max(...rows.flatMap(r => r.items.map(x => x.hi / x.baseline))));
+    const x = v => left + (v / maxV) * (W - left - right);
+    const groupH = METHODS.length * (barH + gap) - gap;
+    const H = top + rows.length * groupH + (rows.length - 1) * groupGap + 34;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const step = maxV > 40 ? 10 : maxV > 20 ? 5 : maxV > 8 ? 2 : 1;
+    for (let t = 0; t <= maxV + 1e-9; t += step) {
+      svg.appendChild(el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 26, class: "axis" }));
+      svg.appendChild(el("text", { x: x(t), y: H - 8, "text-anchor": "middle", class: "tick" }, `${+t.toFixed(1)}×`));
+    }
+    svg.appendChild(el("line", { x1: x(1), x2: x(1), y1: top, y2: H - 26, stroke: css("--accent"), "stroke-dasharray": "3 3" }));
+    rows.forEach((row, gi) => {
+      const y0 = top + gi * (groupH + groupGap);
+      svg.appendChild(el("text", { x: 0, y: y0 + groupH / 2 + 5, "font-size": 15, "font-weight": 600 }, row.label));
+      row.items.forEach((d, i) => {
+        const y = y0 + i * (barH + gap);
+        const v = d.lift, lo = d.lo / d.baseline, hi = d.hi / d.baseline;
+        const bar = el("rect", { x: left, y, width: Math.max(1, x(v) - left), height: barH, rx: 3, fill: css(MCOL[d.method]) });
+        bar.appendChild(el("title", {}, `${MNAME[d.method]}: AP ${d.ap.toFixed(4)} (${v.toFixed(1)}× random), 95% CI ${lo.toFixed(1)}–${hi.toFixed(1)}×, rank ${d.rank}`));
+        svg.appendChild(bar);
+        svg.appendChild(el("line", { x1: x(lo), x2: x(hi), y1: y + barH / 2, y2: y + barH / 2, stroke: css("--ink"), "stroke-width": 1.5 }));
+        svg.appendChild(el("text", { x: x(hi) + 6, y: y + barH - 3, "font-size": 13, "font-weight": d.rank === 1 ? 700 : 400 },
+          `#${d.rank}`));
+      });
+    });
+    const winners = rows.map(r => `${r.label}: ${MNAME[r.items.find(d => d.rank === 1).method]}`).join(" · ");
+    document.getElementById("note-ap").textContent =
+      `Winner by mean AP — ${winners}. Dashed line = random guessing (1×). Hover a bar for exact values.`;
+  }
+
+  function drawRecall() {
+    const svg = document.getElementById("chart-recall");
+    svg.replaceChildren();
+    const W = 800, left = 150, right = 50, barH = 12, gap = 2, groupGap = 18, top = 8;
+    const rows = METHODS.map(([m, label]) => ({ m, label, d: pick(state.rule, m) }));
+    const vals = rows.flatMap(r => GROUPS.map(([g]) => r.d.recall[g] ?? 0));
+    const maxV = Math.max(0.1, Math.ceil(Math.max(...vals) * 10) / 10);
+    const x = v => left + (v / maxV) * (W - left - right);
+    const groupH = GROUPS.length * (barH + gap) - gap;
+    const H = top + rows.length * groupH + (rows.length - 1) * groupGap + 34;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    for (let t = 0; t <= maxV + 1e-9; t += maxV / 5) {
+      svg.appendChild(el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 26, class: "axis" }));
+      svg.appendChild(el("text", { x: x(t), y: H - 8, "text-anchor": "middle", class: "tick" }, `${Math.round(t * 100)}%`));
+    }
+    rows.forEach((row, gi) => {
+      const y0 = top + gi * (groupH + groupGap);
+      svg.appendChild(el("text", { x: 0, y: y0 + groupH / 2 + 5, "font-size": 15, "font-weight": 600 }, row.label));
+      GROUPS.forEach(([g, gl, c], i) => {
+        const y = y0 + i * (barH + gap);
+        const v = row.d.recall[g];
+        if (v == null) return;
+        const bar = el("rect", { x: left, y, width: Math.max(1, x(v) - left), height: barH, rx: 2, fill: css(c) });
+        bar.appendChild(el("title", {}, `${row.label}, ${gl}: recall ${(v * 100).toFixed(1)}% of ${row.d.hidden[g].toFixed(0)} hidden`));
+        svg.appendChild(bar);
+        svg.appendChild(el("text", { x: x(v) + 5, y: y + barH - 2, "font-size": 12, class: "tick" }, `${(v * 100).toFixed(0)}%`));
+      });
+    });
+    const h = rows[0].d.hidden, tot = h.low_low + h.low_high + h.high_high;
+    document.getElementById("note-recall").textContent =
+      `Mix of hidden friendships under this rule: low–low ${Math.round(100 * h.low_low / tot)}%, low–high ${Math.round(100 * h.low_high / tot)}%, high–high ${Math.round(100 * h.high_high / tot)}%. Settings follow the controls in the Results panel above.`;
+  }
+
+  function drawFlipTable() {
+    const fr = [0.1, 0.2, 0.3];
+    const rows = [1, 2, 5].map(hub => {
+      const cells = fr.map(f => {
+        const r = D.reversals.find(x => x.network === "closure50" && x.hub === hub && x.fraction === f &&
+          x.a === "jaccard" && x.b === "adamic_adar");
+        return `<td>${Math.round(r.share * 100)}%</td>`;
+      }).join("");
+      return `<tr><td>Hub weight ${hub}</td>${cells}</tr>`;
+    }).join("");
+    document.getElementById("flip-table").innerHTML =
+      `<thead><tr><th>School (with triangles)</th><th>10% hidden</th><th>20% hidden</th><th>30% hidden</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+
+  function drawRepTable() {
+    const pill = m => `<span class="pill" style="background:${css(MCOL[m])}">${MNAME[m]}</span>`;
+    const body = D.replicates.map(r => `<tr><td>${r.hub}</td><td>${r.seed}</td>${RULES.map(([k]) => `<td>${pill(r.winner[k])}</td>`).join("")}<td>${Math.round(r.flip * 100)}%</td></tr>`).join("");
+    document.getElementById("rep-table").innerHTML =
+      `<thead><tr><th>Hub weight</th><th>Seed</th>${RULES.map(([, l]) => `<th>${l}</th>`).join("")}<th>J vs AA flip</th></tr></thead><tbody>${body}</tbody>`;
+  }
+
+  function render() { drawAP(); drawRecall(); }
+  render(); drawFlipTable(); drawRepTable();
+})();
+</script>
+</body>
+</html>
