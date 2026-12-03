@@ -52,9 +52,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=Path, default=Path("results/final/runs.csv"))
     parser.add_argument("--outdir", type=Path, default=Path("results/final"))
+    parser.add_argument("--no-plot", action="store_true", help="Skip the sanity plot.")
     args = parser.parse_args()
     outputs = [args.outdir / n for n in ("ap_summary.csv", "ap_differences.csv", "reversals.csv",
                                          "sanity_ap_closure50_10pct.png")]
+    if args.no_plot:
+        outputs.pop()
     if existing := [str(p) for p in outputs if p.exists()]:
         parser.error(f"Refusing to overwrite: {', '.join(existing)}")
 
@@ -124,6 +127,8 @@ def main() -> None:
           reversals)
 
     # 4. One quick sanity plot (not a report figure).
+    if args.no_plot:
+        return
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

@@ -106,7 +106,7 @@ def main() -> None:
         students, edges = read_school(school)
         with (school / "students.csv").open(newline="") as f:
             hub_weight = max(float(r["social_weight"]) for r in csv.DictReader(f))
-        network = "closure50" if "closure50" in school.parts else "original"
+        network = "closure50" if any(part.startswith("closure50") for part in school.parts) else "original"
         median, label = degree_groups(students, edges)
         for fraction in args.fractions:
             count = int((fraction * len(edges)).to_integral_value(rounding=ROUND_HALF_UP))
