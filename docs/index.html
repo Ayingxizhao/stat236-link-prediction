@@ -25,6 +25,9 @@
   .legend span { white-space: nowrap; margin-right: 14px; }
   .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; }
   .chart svg { display: block; }
+  table.cutoffs { border-collapse: collapse; width: 100%; font: 15px/1.4 "Source Sans 3", "Helvetica Neue", Arial, sans-serif; margin: 8px 0 20px; }
+  table.cutoffs th, table.cutoffs td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e6e6e6; vertical-align: top; }
+  table.cutoffs th { color: #666; font-weight: 600; }
   footer { font-size: 15px; color: #666; border-top: 1px solid #ddd; margin-top: 56px; padding-top: 16px; }
   @media (max-width: 480px) { main { padding: 32px 18px 48px; } h1 { font-size: 27px; } body { font-size: 17px; } }
 </style>
@@ -66,7 +69,16 @@
 
 <h2>Why it happens</h2>
 <p>The two methods are good at finding different friendships. To show this, we take the friendships a rule has <em>already hidden</em> and sort them into groups by how popular the two students are. Sorting happens after hiding and does not change which friendships were hidden. Even uniform hiding, which picks friendships completely at random, hides some friendships between popular students and some between less popular ones.</p>
-<p><strong>Low and high degree.</strong> A student’s degree is their number of friends in the full school, before anything is hidden. A student is <em>low-degree</em> if their degree is at or below the school’s median (7 friends in the school below) and <em>high-degree</em> if it is above. Each hidden friendship then falls into one of three groups:</p>
+<p><strong>Low and high degree.</strong> A student’s degree is their number of friends in the full school, before anything is hidden. We find the median degree of each school. A student is <em>low-degree</em> if their degree is at or below the median and <em>high-degree</em> if it is above. Each school therefore gets its own cut-off, and the two groups are about the same size:</p>
+<table class="cutoffs">
+  <thead><tr><th>School (with triangles)</th><th>Median degree</th><th>Low-degree</th><th>High-degree</th></tr></thead>
+  <tbody>
+    <tr><td>Hub weight 1</td><td>11.5</td><td>11 or fewer friends (250 students)</td><td>12 or more (250)</td></tr>
+    <tr><td>Hub weight 2</td><td>10</td><td>10 or fewer friends (260 students)</td><td>11 or more (240)</td></tr>
+    <tr><td>Hub weight 5</td><td>7</td><td>7 or fewer friends (260 students)</td><td>8 or more (240)</td></tr>
+  </tbody>
+</table>
+<p>For example, in the hub weight 5 school, a friendship between a student with 5 friends and one with 20 friends is “one low, one high.” Each hidden friendship falls into one of three groups:</p>
 <ul>
   <li><strong>Both low-degree</strong> (low–low): both students have few friends.</li>
   <li><strong>One low, one high</strong> (low–high).</li>
