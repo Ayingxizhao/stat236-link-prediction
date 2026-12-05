@@ -4,147 +4,387 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Does the choice of hidden edges change which link predictor wins?</title>
+<meta name="description" content="STAT 236 project: hiding the same number of friendships in different ways changes which link-prediction method looks best.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
 <style>
-  body { margin: 0; background: #fff; color: #1a1a1a; font: 18px/1.6 "Source Serif 4", Georgia, serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 56px 24px 72px; }
-  h1, h2, .links, figcaption, footer, .controls, button, svg { font-family: "Source Sans 3", "Helvetica Neue", Arial, sans-serif; }
-  h1 { font-size: 34px; line-height: 1.2; font-weight: 600; margin: 0 0 12px; }
-  h2 { font-size: 22px; font-weight: 600; margin: 48px 0 8px; }
-  .links { font-size: 16px; color: #555; margin: 0 0 40px; }
-  a { color: #2f5d8a; }
-  figure { margin: 28px 0; }
-  img { display: block; max-width: 100%; height: auto; }
-  figcaption { font-size: 15px; color: #666; margin-top: 8px; }
-  .controls { font-size: 16px; color: #555; }
-  .controls p { margin: 4px 0; }
-  .controls button { font-size: 16px; color: #555; background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 4px; margin-right: 4px; cursor: pointer; }
-  .controls button[aria-pressed="true"] { color: #1a1a1a; font-weight: 600; border-bottom-color: #1a1a1a; }
-  .legend span { white-space: nowrap; margin-right: 14px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; }
-  .chart svg { display: block; }
-  table.cutoffs { border-collapse: collapse; width: 100%; font: 15px/1.4 "Source Sans 3", "Helvetica Neue", Arial, sans-serif; margin: 8px 0 20px; }
-  table.cutoffs th, table.cutoffs td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e6e6e6; vertical-align: top; }
-  table.cutoffs th { color: #666; font-weight: 600; }
-  footer { font-size: 15px; color: #666; border-top: 1px solid #ddd; margin-top: 56px; padding-top: 16px; }
-  @media (max-width: 480px) { main { padding: 32px 18px 48px; } h1 { font-size: 27px; } body { font-size: 17px; } }
+  :root {
+    --bg: #fbfaf8; --surface: #ffffff; --ink: #18181b; --muted: #5d6068; --faint: #8a8d94;
+    --line: #e7e5e1; --grid: #efedea; --accent: #2f5d8a; --accent-soft: #e9f0f7;
+    --cn: #257de0; --jac: #f47230; --aa: #00b894; --pa: #f2a600;
+    --sans: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Source Serif 4", Georgia, serif;
+    --ease: cubic-bezier(.22, .8, .24, 1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.65 var(--serif); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); }
+  h1, h2, h3, nav, .eyebrow, .btn, .stat, .card, .step-num, figcaption, .controls, .chart, table, .note, footer, .chip { font-family: var(--sans); }
+
+  /* Progress bar and top navigation */
+  #progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); z-index: 30; }
+  nav { position: sticky; top: 0; z-index: 20; background: rgba(251, 250, 248, .86); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid transparent; transition: border-color .3s; }
+  nav.scrolled { border-bottom-color: var(--line); }
+  nav .inner { max-width: 960px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 24px; }
+  nav .brand { font-weight: 700; font-size: 15px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  nav .links { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-left: auto; }
+  nav .links::-webkit-scrollbar { display: none; }
+  nav .links a { font-size: 15px; color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 999px; white-space: nowrap; transition: color .2s, background .2s; }
+  nav .links a:hover { color: var(--ink); }
+  nav .links a.active { color: var(--accent); background: var(--accent-soft); }
+
+  main { max-width: 760px; margin: 0 auto; padding: 0 24px 80px; }
+  section { padding-top: 56px; }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+  h1 { font-size: clamp(32px, 5.4vw, 48px); line-height: 1.12; font-weight: 700; letter-spacing: -.02em; margin: 0 0 16px; }
+  h2 { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin: 0 0 14px; }
+  h3 { font-size: 21px; line-height: 1.3; font-weight: 600; margin: 40px 0 10px; }
+  p { margin: 0 0 16px; }
+  .lede { font-size: 21px; line-height: 1.55; color: #33343a; }
+  .muted { color: var(--muted); }
+
+  /* Hero */
+  .hero { padding-top: 64px; }
+  .authors { font: 16px/1.5 var(--sans); color: var(--muted); margin: 0 0 22px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 32px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 8px; text-decoration: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: transform .2s var(--ease), box-shadow .2s; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+  .btn.disabled { color: var(--faint); pointer-events: none; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 28px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .stat b { display: block; font-size: 30px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+  .stat span { font-size: 14px; line-height: 1.4; color: var(--muted); display: block; }
+
+  /* Callout and cards */
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 10px 10px 0; font-size: 19px; margin: 20px 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h4 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+  .card p { font-size: 15px; line-height: 1.5; color: var(--muted); margin: 0; }
+  .card .formula { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ink); margin: 2px 0 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 16px 0; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: 1px; }
+
+  /* Numbered steps */
+  .steps { position: relative; margin: 24px 0 0; }
+  .step { position: relative; padding: 0 0 8px 56px; }
+  .step::before { content: ""; position: absolute; left: 17px; top: 40px; bottom: -4px; width: 2px; background: var(--line); }
+  .step:last-child::before { display: none; }
+  .step-num { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 16px; display: grid; place-items: center; }
+  .step h3 { margin: 4px 0 10px; }
+  .step + .step { margin-top: 28px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.4; margin: 12px 0 16px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+
+  figure { margin: 24px 0; }
+  figure img { display: block; max-width: 100%; height: auto; border-radius: 10px; background: #fff; }
+  figcaption { font-size: 14px; line-height: 1.5; color: var(--muted); margin-top: 10px; }
+  .note { font-size: 15px; line-height: 1.5; color: var(--muted); background: #f4f3f0; border-radius: 10px; padding: 12px 14px; margin: 16px 0; }
+  .note b { color: var(--ink); }
+
+  /* Interactive chart panel */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 14px; margin: 22px 0; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 14px; }
+  .control { display: flex; flex-direction: column; gap: 6px; }
+  .control > span { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .seg { position: relative; display: inline-flex; background: #f1efec; border-radius: 9px; padding: 3px; }
+  .seg button { position: relative; z-index: 1; font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; padding: 6px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; transition: color .25s; }
+  .seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 7px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); transition: transform .35s var(--ease), width .35s var(--ease); }
+  .setting { font: 15px/1.5 var(--sans); color: var(--muted); margin: 0 0 12px; min-height: 1.5em; }
+  .setting b { color: var(--ink); font-weight: 600; }
+
+  .chart { position: relative; --name: 132px; --val: 64px; }
+  .chart .gridlayer { position: absolute; top: 0; bottom: 26px; left: calc(var(--name) + 10px); right: calc(var(--val) + 6px); pointer-events: none; }
+  .chart .gl { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); transition: left .6s var(--ease), opacity .4s; }
+  .chart .gl.ref { width: 0; border-left: 1.5px dashed #9a9ca3; background: none; z-index: 2; }
+  .chart .tick { position: absolute; bottom: -24px; transform: translateX(-50%); font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .chart .group { position: relative; margin-bottom: 14px; }
+  .chart .glabel { font-size: 15px; font-weight: 600; margin: 0 0 6px; position: relative; z-index: 3; background: linear-gradient(90deg, var(--surface) 70%, transparent); display: inline-block; padding-right: 12px; }
+  .chart .glabel small { font-weight: 400; color: var(--muted); font-size: 14px; }
+  .chart .row { display: grid; grid-template-columns: var(--name) 1fr var(--val); align-items: center; column-gap: 10px; height: 24px; border-radius: 6px; cursor: default; }
+  .chart .row:hover { background: rgba(0,0,0,.025); }
+  .chart .rname { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .chart .track { position: relative; height: 14px; }
+  .chart .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 0 4px 4px 0; transition: width .75s var(--ease); }
+  .chart .ci { position: absolute; top: 50%; height: 1.5px; background: var(--ink); transform: translateY(-50%); transition: left .75s var(--ease), width .75s var(--ease); opacity: .8; }
+  .chart .val { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+  .chart .val.best { font-weight: 700; }
+  .chart .badge { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: #fff; background: var(--ink); border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; opacity: 0; transform: scale(.6); transition: opacity .3s, transform .3s var(--ease); }
+  .chart .val.best .badge { opacity: 1; transform: none; }
+  .chart .axis-space { height: 26px; }
+  .chart .group.overall { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px dashed var(--line); }
+
+  #tip { position: fixed; z-index: 40; pointer-events: none; background: var(--ink); color: #fff; font: 13px/1.4 var(--sans); padding: 6px 9px; border-radius: 6px; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; max-width: 260px; }
+  #tip.show { opacity: 1; transform: none; }
+
+  .takeaways { counter-reset: t; display: grid; gap: 12px; margin: 18px 0; }
+  .takeaways .card { position: relative; padding-left: 58px; }
+  .takeaways .card::before { counter-increment: t; content: counter(t); position: absolute; left: 18px; top: 16px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+  .takeaways .card p { font-size: 16px; }
+  ul.clean { padding-left: 20px; }
+  ul.clean li { margin-bottom: 8px; }
+
+  footer { max-width: 760px; margin: 0 auto; padding: 24px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+
+  /* Scroll reveal */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .chart .fill, .chart .ci, .chart .gl, .seg .thumb, #progress { transition: none !important; }
+  }
+
+  @media (max-width: 640px) {
+    body { font-size: 17px; }
+    main { padding: 0 16px 64px; }
+    nav .inner { padding: 0 16px; gap: 12px; }
+    nav .brand { display: none; }
+    nav .links { margin-left: 0; }
+    .stats, .grid3, .grid2 { grid-template-columns: 1fr; }
+    .lede { font-size: 19px; }
+    h2 { font-size: 26px; }
+    .step { padding-left: 48px; }
+    .chart { --name: 108px; --val: 58px; }
+    .chart .rname { font-size: 12px; }
+    .panel { padding: 14px 12px 10px; }
+  }
 </style>
 </head>
 <body>
-<main>
+<div id="progress"></div>
+<nav id="nav">
+  <div class="inner">
+    <a class="brand" href="#top">Hidden edges &amp; link prediction</a>
+    <div class="links">
+      <a href="#question">Question</a>
+      <a href="#experiment">Experiment</a>
+      <a href="#results">Results</a>
+      <a href="#why">Why</a>
+      <a href="#takeaways">Takeaways</a>
+      <a href="#limits">Limits</a>
+    </div>
+  </div>
+</nav>
 
-<h1>Does the choice of hidden edges change which link predictor wins?</h1>
-<p class="links">STAT 236, Fall 2026 · Changming (Jack) Liu, Andrew Zhao, Minh Tran, Hanzhen (Jenny) Zhu · <a href="report.pdf">Report (PDF)</a> · <a href="https://github.com/Ayingxizhao/stat236-link-prediction">Code</a></p>
+<main id="top">
 
-<h2>The question</h2>
-<p>Link predictors are usually tested by hiding random edges and checking which method finds them. Real data rarely lose edges at random. We hid the same number of friendships in three ways (uniform, hub-focused and low-degree-focused) in simulated school networks. Then we compared common neighbors, Jaccard, Adamic–Adar and preferential attachment by average precision.</p>
+<header class="hero reveal">
+  <p class="eyebrow">STAT 236 · Fall 2026 · Course project</p>
+  <h1>Does the choice of hidden edges change which link predictor wins?</h1>
+  <p class="authors">Changming (Jack) Liu, Andrew Zhao, Minh Tran, Hanzhen (Jenny) Zhu</p>
+  <div class="btns">
+    <a class="btn" href="https://github.com/Ayingxizhao/stat236-link-prediction">Code on GitHub ↗</a>
+    <span class="btn disabled">Report (PDF) · coming soon</span>
+  </div>
+  <p class="lede">Yes. We hid the <em>same number</em> of friendships in simulated school networks, choosing them in three different ways. <strong>Adamic–Adar</strong> won when popular students’ friendships went missing. <strong>Jaccard</strong> won when less popular students’ friendships went missing.</p>
+  <div class="stats">
+    <div class="stat"><b data-count="15" data-suffix=" / 15">0 / 15</b><span>extra networks where Adamic–Adar wins under hub-focused hiding</span></div>
+    <div class="stat"><b data-count="15" data-suffix=" / 15">0 / 15</b><span>extra networks where Jaccard wins under low-degree-focused hiding</span></div>
+    <div class="stat"><b data-count="4320" data-comma="1">0</b><span>matched runs in the main experiment</span></div>
+  </div>
+</header>
 
-<h2>Setup</h2>
-<p><strong>Simulated schools.</strong> All networks are simulated; no real students are involved. Each school has 500 students in 4 classes and is built in two steps:</p>
-<ol>
-  <li><strong>Class and popularity.</strong> Each pair of students becomes friends at random. Classmates are much more likely to connect (70% of friendships are within a class), and the chance grows with both students’ popularity weights. This is a degree-corrected stochastic block model.</li>
-  <li><strong>Friends of friends.</strong> The other half of the friendships come from repeatedly picking a student and connecting two of their friends. This gives the network triangles, as real friendship networks have.</li>
-</ol>
-<p>On average each student has about 12 friends.</p>
-<p><strong>Hub weight.</strong> We generate three schools that differ in how unequal popularity is. Before any friendships are drawn, 20% of the students in each class are picked at random as <em>hubs</em>. A hub’s popularity weight equals the school’s hub weight, and everyone else has weight 1. A pair’s chance of becoming friends is proportional to the product of the two weights.</p>
-<table class="cutoffs">
-  <thead><tr><th>School</th><th>What it means</th><th>Friends per student</th></tr></thead>
-  <tbody>
-    <tr><td>Hub weight 1</td><td>Hubs have the same weight as everyone else, so there are no real hubs</td><td>1 to 35</td></tr>
-    <tr><td>Hub weight 2</td><td>A hub’s chance of befriending any given student is doubled</td><td>0 to 47</td></tr>
-    <tr><td>Hub weight 5</td><td>A hub’s chance is five times higher; a few students have many friends and most have few</td><td>0 to 62</td></tr>
-  </tbody>
-</table>
-<p>Each school is analyzed separately. Results are never pooled across schools.</p>
-<p><strong>Hiding rules.</strong> We hide 10%, 20% or 30% of the friendships. For a friendship between students A and B, let <em>d</em> = A’s friends + B’s friends, counted before hiding.</p>
-<ul>
-  <li><strong>Uniform:</strong> every friendship has the same chance of being hidden.</li>
-  <li><strong>Hub-focused:</strong> the chance is proportional to <em>d</em>, so friendships between popular students are hidden more often.</li>
-  <li><strong>Low-degree-focused:</strong> the chance is proportional to 1/<em>d</em>, so friendships between less popular students are hidden more often.</li>
-</ul>
-<p>Every rule hides the same number of friendships, with no friendship picked twice. Each setting is repeated 20 times, and the four methods see only the friendships that remain.</p>
-<figure>
-  <img src="figures/method.png" alt="A toy network drawn three times, with different hidden friendships under each hiding rule">
-  <figcaption>The same toy network under each hiding rule. Dashed lines are hidden friendships; larger nodes have more friends.</figcaption>
-</figure>
+<section id="question" class="reveal">
+  <p class="eyebrow">1 · The question</p>
+  <h2>Is the usual test fair?</h2>
+  <p><strong>Link prediction</strong> guesses which connections are missing from a network, such as friendships that were never recorded. To test a method, the usual approach is to hide some recorded edges <em>uniformly at random</em> and count how many the method finds again.</p>
+  <p>Real data rarely go missing at random. The friendships of very popular students might be recorded more reliably, or less reliably, than those of quieter students. So we asked:</p>
+  <p class="callout">With the same number of friendships hidden, does <em>which</em> friendships we hide change which method looks best?</p>
+</section>
 
-<h2>The hiding rule decides the winner</h2>
-<p>With 10% hidden, Adamic–Adar beats Jaccard under hub-focused hiding. Jaccard beats Adamic–Adar under low-degree-focused hiding. Both hold in all 20 repeats on all three networks. The reversal weakens as more edges are hidden. At 30%, Jaccard keeps its advantage only at hub weight 1.</p>
-<figure>
-  <img src="figures/paired_ap.png" alt="Jaccard minus Adamic–Adar average precision by fraction hidden, for each hiding rule and hub weight">
-  <figcaption>Jaccard minus Adamic–Adar average precision. Above zero favors Jaccard. Bars are 95% intervals over 20 draws.</figcaption>
-</figure>
+<section id="experiment">
+  <div class="reveal">
+    <p class="eyebrow">2 · The experiment</p>
+    <h2>Four steps</h2>
+    <p class="muted">All data are simulated. No real students are involved.</p>
+  </div>
 
-<h2>Why it happens</h2>
-<p>The two methods are good at finding different friendships. To show this, we take the friendships a rule has <em>already hidden</em> and sort them into groups by how popular the two students are. Sorting happens after hiding and does not change which friendships were hidden. Even uniform hiding, which picks friendships completely at random, hides some friendships between popular students and some between less popular ones.</p>
-<p><strong>Low and high degree.</strong> A student’s degree is their number of friends in the full school, before anything is hidden. We find the median degree of each school. A student is <em>low-degree</em> if their degree is at or below the median and <em>high-degree</em> if it is above. Each school therefore gets its own cut-off, and the two groups are about the same size:</p>
-<table class="cutoffs">
-  <thead><tr><th>School (with triangles)</th><th>Median degree</th><th>Low-degree</th><th>High-degree</th></tr></thead>
-  <tbody>
-    <tr><td>Hub weight 1</td><td>11.5</td><td>11 or fewer friends (250 students)</td><td>12 or more (250)</td></tr>
-    <tr><td>Hub weight 2</td><td>10</td><td>10 or fewer friends (260 students)</td><td>11 or more (240)</td></tr>
-    <tr><td>Hub weight 5</td><td>7</td><td>7 or fewer friends (260 students)</td><td>8 or more (240)</td></tr>
-  </tbody>
-</table>
-<p>For example, in the hub weight 5 school, a friendship between a student with 5 friends and one with 20 friends is “one low, one high.” Low/high degree is not the same as being a hub. Hubs are picked at random before the network is built. Low/high is measured afterwards from each student’s actual friend count, so most hubs end up high-degree, but many high-degree students are not hubs.</p>
-<p>Each hidden friendship falls into one of three groups:</p>
-<ul>
-  <li><strong>Both low-degree</strong> (low–low): both students have few friends.</li>
-  <li><strong>One low, one high</strong> (low–high).</li>
-  <li><strong>Both high-degree</strong> (high–high): both students have many friends.</li>
-</ul>
-<p>The chart below shows one school at a time; choose it with the hub weight buttons. In the hub weight 5 school, uniform hiding gives about two-thirds high–high friendships, because popular students take part in most friendships. Under low-degree-focused hiding, Jaccard finds 61% of the both-low friendships and Adamic–Adar finds none. Adamic–Adar does better on both-high friendships, at 16% against Jaccard’s 8%. Switch the hiding rule to see how the mix changes.</p>
-<div class="controls">
-  <p>School (hub weight): <span data-chart="recall" data-key="hub"></span></p>
-  <p>Hiding rule: <span data-chart="recall" data-key="rule"></span></p>
-  <p id="recall-setting"></p>
-  <p class="legend"></p>
-</div>
-<figure>
-  <div class="chart" id="chart-recall"></div>
-  <figcaption>Share of the hidden friendships in each group that a method ranks among its top <em>k</em> guesses, where <em>k</em> is the total number hidden. The top group pools all hidden friendships. The group sizes are averages over 20 repeats.</figcaption>
-</figure>
+  <div class="steps">
+    <div class="step reveal">
+      <div class="step-num">1</div>
+      <h3>Simulate a school</h3>
+      <p>Each school has 500 students in 4 classes, with about 12 friends per student. Friendships are drawn in two parts:</p>
+      <div class="grid2">
+        <div class="card"><h4>Class and popularity (half)</h4><p>Each pair becomes friends at random. Classmates are much more likely to connect (70% of friendships are within a class), and popular students connect more. This is a degree-corrected stochastic block model.</p></div>
+        <div class="card"><h4>Friends of friends (half)</h4><p>Repeatedly pick a student and connect two of their friends. This gives the network triangles, as real friendship networks have.</p></div>
+      </div>
+      <p><strong>Hub weight</strong> sets how unequal popularity is. Before drawing friendships, we pick 20% of each class at random as <em>hubs</em>. Hubs get a popularity weight equal to the hub weight, everyone else gets 1, and a pair’s chance of becoming friends is proportional to the product of their two weights. We build one school for each hub weight and analyze each school separately.</p>
+      <div class="grid3">
+        <div class="card"><h4>Hub weight 1</h4><p>Hubs are no different from anyone else, so popularity is fairly even. Students have 1 to 35 friends.</p></div>
+        <div class="card"><h4>Hub weight 2</h4><p>A hub’s chance of befriending any given student is doubled. Students have 0 to 47 friends.</p></div>
+        <div class="card"><h4>Hub weight 5</h4><p>A hub’s chance is five times higher. A few students have many friends and most have few. Students have 0 to 62 friends.</p></div>
+      </div>
+    </div>
 
-<h2>It holds on other networks</h2>
-<p>We repeated the test on 15 more generated networks. Adamic–Adar won under hub-focused hiding and Jaccard won under low-degree-focused hiding every time. Under uniform hiding at hub weights 1 and 2, the two methods were close and the winner varied.</p>
-<figure>
-  <img src="figures/seed_check.png" alt="Jaccard minus Adamic–Adar on 15 additional networks, for each hiding rule">
-  <figcaption>Jaccard minus Adamic–Adar on 15 additional networks, 10% hidden.</figcaption>
-</figure>
+    <div class="step reveal">
+      <div class="step-num">2</div>
+      <h3>Hide some friendships</h3>
+      <p>We hide 10%, 20% or 30% of the friendships. Every rule hides the <em>same number</em>; they differ only in which friendships are likely to be picked. For a friendship between students A and B, let <strong><em>d</em> = A’s friends + B’s friends</strong>, counted before hiding.</p>
+      <div class="grid3">
+        <div class="card"><h4>Uniform</h4><div class="formula">chance ∝ 1</div><p>Every friendship is equally likely. This is the standard test.</p></div>
+        <div class="card"><h4>Hub-focused</h4><div class="formula">chance ∝ d</div><p>Friendships between popular students are hidden more often.</p></div>
+        <div class="card"><h4>Low-degree-focused</h4><div class="formula">chance ∝ 1 / d</div><p>Friendships between less popular students are hidden more often.</p></div>
+      </div>
+      <figure>
+        <img src="figures/method.png" alt="A toy network drawn three times, with different hidden friendships under each hiding rule" loading="lazy">
+        <figcaption>The same toy network under each rule. Dashed lines are hidden friendships; larger nodes have more friends.</figcaption>
+      </figure>
+    </div>
 
-<h2>Without triangles</h2>
-<p>Without the friends-of-friends step, the neighborhood methods were close to random guessing at hub weights 1 and 2. Try the “Without” toggle below.</p>
+    <div class="step reveal">
+      <div class="step-num">3</div>
+      <h3>Let four methods guess</h3>
+      <p>Each method looks only at the friendships that remain and scores every unconnected pair of students. Higher scores are guessed first.</p>
+      <div class="grid2">
+        <div class="card"><h4><span class="swatch" style="background:var(--cn)"></span>Common neighbors</h4><p>How many friends the two students share.</p></div>
+        <div class="card"><h4><span class="swatch" style="background:var(--jac)"></span>Jaccard</h4><p>The <em>share</em> of their friends that are shared, so large friend lists don’t automatically score high.</p></div>
+        <div class="card"><h4><span class="swatch" style="background:var(--aa)"></span>Adamic–Adar</h4><p>Shared friends, with a shared friend who has fewer friends counting more.</p></div>
+        <div class="card"><h4><span class="swatch" style="background:var(--pa)"></span>Preferential attachment</h4><p>The product of their friend counts, so popular students are guessed to befriend each other.</p></div>
+      </div>
+    </div>
 
-<h2>Explore the results</h2>
-<div class="controls">
-  <p>Hub weight: <span data-chart="explore" data-key="hub"></span></p>
-  <p>Fraction hidden: <span data-chart="explore" data-key="fraction"></span></p>
-  <p>Triangles: <span data-chart="explore" data-key="network"></span></p>
-  <p class="legend"></p>
-</div>
-<figure>
-  <div class="chart" id="chart-explore"></div>
-  <figcaption>Average precision as a multiple of random guessing. Dashed line = random. Bars are 95% intervals over 20 draws.</figcaption>
-</figure>
+    <div class="step reveal">
+      <div class="step-num">4</div>
+      <h3>Score the guesses</h3>
+      <p>Every unconnected pair is a candidate, about 120,000 per test, and the hidden friendships are the right answers. We use <strong>average precision (AP)</strong>, which rewards ranking the right answers near the top, and report it as a multiple of random guessing (1× = random).</p>
+      <p>Each setting is repeated 20 times. Within a repeat, all three rules use the same random seed and all four methods see the same remaining network, so the comparisons are matched.</p>
+    </div>
+  </div>
+</section>
 
-<h2>Limitations</h2>
-<p>We used simulated schools only, with one level of triangle formation. The hiding rules are designed scenarios, not estimates of how real data lose edges. See the report for details.</p>
+<section id="results">
+  <div class="reveal">
+    <p class="eyebrow">3 · Results</p>
+    <h2>The hiding rule decides the winner</h2>
+    <p>Pick a school and how much to hide. Under uniform and hub-focused hiding, Adamic–Adar is best. Under low-degree-focused hiding, Jaccard overtakes it.</p>
+  </div>
+  <div class="panel reveal">
+    <div class="controls">
+      <div class="control"><span>School (hub weight)</span><div class="seg" data-chart="explore" data-key="hub"></div></div>
+      <div class="control"><span>Hidden</span><div class="seg" data-chart="explore" data-key="fraction"></div></div>
+      <div class="control"><span>Triangles</span><div class="seg" data-chart="explore" data-key="network"></div></div>
+    </div>
+    <div class="chart" id="chart-explore"></div>
+    <figcaption>Average precision as a multiple of random guessing. Whiskers are 95% intervals over 20 repeats; the dashed line is random guessing. Hover a bar for details.</figcaption>
+  </div>
+  <p class="note reveal"><b>Try “Triangles: Without”.</b> Without the friends-of-friends step, the neighborhood methods fall close to random guessing at hub weights 1 and 2. They rely on triangles to work.</p>
 
-<footer>
-  <a href="https://github.com/Ayingxizhao/stat236-link-prediction">github.com/Ayingxizhao/stat236-link-prediction</a> · Numbers from results/final/.
-</footer>
+  <h3 class="reveal">How consistent is the flip?</h3>
+  <p class="reveal">With 10% hidden, Adamic–Adar beats Jaccard under hub-focused hiding, and Jaccard beats Adamic–Adar under low-degree-focused hiding, in all 20 repeats on all three schools. The flip weakens as more is hidden: at 30%, Jaccard keeps its lead only at hub weight 1.</p>
+  <figure class="reveal">
+    <img src="figures/paired_ap.png" alt="Jaccard minus Adamic–Adar average precision by fraction hidden, for each hiding rule and hub weight" loading="lazy">
+    <figcaption>Jaccard minus Adamic–Adar average precision. Above zero favors Jaccard. Bars are 95% intervals over 20 repeats.</figcaption>
+  </figure>
+
+  <h3 class="reveal">It holds on 15 more networks</h3>
+  <p class="reveal">We generated 5 more schools for each hub weight and repeated the 10% test. Adamic–Adar won under hub-focused hiding and Jaccard won under low-degree-focused hiding every time. Under uniform hiding at hub weights 1 and 2, the two were close and the winner varied.</p>
+  <figure class="reveal">
+    <img src="figures/seed_check.png" alt="Jaccard minus Adamic–Adar on 15 additional networks, for each hiding rule" loading="lazy">
+    <figcaption>Jaccard minus Adamic–Adar on 15 additional networks, 10% hidden.</figcaption>
+  </figure>
+</section>
+
+<section id="why">
+  <div class="reveal">
+    <p class="eyebrow">4 · Why it happens</p>
+    <h2>Each method finds different friendships</h2>
+    <p>To see which friendships each method finds, we sort the hidden friendships into groups by how popular the two students are. This takes three steps:</p>
+  </div>
+
+  <div class="steps">
+    <div class="step reveal">
+      <div class="step-num">a</div>
+      <h3>Hide friendships with a rule</h3>
+      <p>Exactly as before. Uniform hiding is still completely random; the sorting below happens <em>afterwards</em> and does not change which friendships were hidden.</p>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">b</div>
+      <h3>Label each student low- or high-degree</h3>
+      <p>Count each student’s friends in the full school, before hiding. Students at or below the school’s median are <strong>low-degree</strong>; students above it are <strong>high-degree</strong>. Each school has its own cut-off, so the two groups are about the same size:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>School</th><th>Median</th><th>Low-degree</th><th>High-degree</th></tr></thead>
+          <tbody>
+            <tr><td>Hub weight 1</td><td>11.5</td><td>≤ 11 friends (250 students)</td><td>≥ 12 friends (250)</td></tr>
+            <tr><td>Hub weight 2</td><td>10</td><td>≤ 10 friends (260 students)</td><td>≥ 11 friends (240)</td></tr>
+            <tr><td>Hub weight 5</td><td>7</td><td>≤ 7 friends (260 students)</td><td>≥ 8 friends (240)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note"><b>Low/high degree is not the same as being a hub.</b> Hubs are picked at random before the network is built; low/high is measured afterwards from actual friend counts. Most hubs end up high-degree, but many high-degree students are not hubs.</p>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">c</div>
+      <h3>Label each hidden friendship</h3>
+      <p>By its two students: <strong>both low-degree</strong>, <strong>one low and one high</strong>, or <strong>both high-degree</strong>. For example, in the hub weight 5 school, a friendship between a student with 5 friends and one with 20 is “one low, one high.”</p>
+    </div>
+  </div>
+
+  <div class="panel reveal">
+    <div class="controls">
+      <div class="control"><span>School (hub weight)</span><div class="seg" data-chart="recall" data-key="hub"></div></div>
+      <div class="control"><span>Hiding rule</span><div class="seg" data-chart="recall" data-key="rule"></div></div>
+    </div>
+    <p class="setting" id="recall-setting"></p>
+    <div class="chart" id="chart-recall"></div>
+    <figcaption>Share of the hidden friendships in each group that a method ranks among its top <em>k</em> guesses, where <em>k</em> is the total number hidden. The top row pools all hidden friendships. Group sizes are averages over 20 repeats, with 10% hidden and triangles.</figcaption>
+  </div>
+  <div class="reveal">
+    <p><strong>Read it with hub weight 5.</strong> Under uniform hiding, about two-thirds of the hidden friendships are both-high, simply because popular students take part in most friendships. Jaccard finds 61% of the few both-low friendships, while Adamic–Adar finds none. Adamic–Adar is better on the many both-high friendships (21% against 7%), so it wins overall.</p>
+    <p>Low-degree-focused hiding shifts the mix toward less popular students. Jaccard’s strength now counts for more, and it finds 16% of all hidden friendships against Adamic–Adar’s 8%.</p>
+  </div>
+</section>
+
+<section id="takeaways">
+  <div class="reveal">
+    <p class="eyebrow">5 · Takeaways</p>
+    <h2>What we learned</h2>
+  </div>
+  <div class="takeaways">
+    <div class="card reveal"><h4>The hiding rule can flip the winner</h4><p>With the same number of friendships hidden, Adamic–Adar wins when popular students’ friendships are missing and Jaccard wins when less popular students’ friendships are missing.</p></div>
+    <div class="card reveal"><h4>Methods specialize</h4><p>Jaccard is much better at friendships between two low-degree students. Adamic–Adar and common neighbors are better between high-degree students. Preferential attachment is weak unless popularity is very unequal.</p></div>
+    <div class="card reveal"><h4>Uniform hiding is not neutral</h4><p>It is one choice among many, and its winner reflects the mix of friendships it happens to hide. Evaluations should consider how edges are actually missing in the data.</p></div>
+  </div>
+</section>
+
+<section id="limits" class="reveal">
+  <p class="eyebrow">6 · Limitations and future work</p>
+  <h2>What this does not show</h2>
+  <ul class="clean">
+    <li><strong>One network model.</strong> All schools come from a degree-corrected stochastic block model with friends-of-friends closure at one level (half of friendships). The network’s own structure affects which method does well, so other generating models are an important next step.</li>
+    <li><strong>Designed hiding rules.</strong> The three rules are controlled scenarios, not estimates of how any real survey misses friendships.</li>
+    <li><strong>Recovery, not forecasting.</strong> We measure how well methods recover artificially hidden friendships, not how well they predict future ones.</li>
+    <li><strong>Uncertainty.</strong> Intervals reflect which friendships were hidden on one network per setting; the 15-network check covers 10% hidden only.</li>
+  </ul>
+</section>
 
 </main>
+
+<footer>
+  STAT 236: Sparse Inference, Network and Text Analysis · Fall 2026 ·
+  <a href="https://github.com/Ayingxizhao/stat236-link-prediction">github.com/Ayingxizhao/stat236-link-prediction</a> · Numbers from <code>results/final/</code>.
+</footer>
+
+<div id="tip" role="tooltip"></div>
+
 <script src="data.js"></script>
 <script>
 (function () {
-  // Two charts drawn from data.js (window.RESULTS.summary). Method colors match the static figures.
-  const METHODS = [["common_neighbors", "Common neighbors", "#257de0"], ["jaccard", "Jaccard", "#f47230"],
-                   ["adamic_adar", "Adamic–Adar", "#00b894"], ["preferential_attachment", "Preferential attachment", "#f2a600"]];
+  const R = window.RESULTS;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const METHODS = [["common_neighbors", "Common neighbors", "var(--cn)"], ["jaccard", "Jaccard", "var(--jac)"],
+                   ["adamic_adar", "Adamic–Adar", "var(--aa)"], ["preferential_attachment", "Pref. attachment", "var(--pa)"]];
   const RULES = [["random", "Uniform"], ["hub_focused", "Hub-focused"], ["low_degree_focused", "Low-degree-focused"]];
-  const GROUPS = [["low_low", "Both low-degree"], ["low_high", "One low, one high"], ["high_high", "Both high-degree"]];
+  const GROUPS = [["overall", "All hidden friendships"], ["low_low", "Both low-degree"],
+                  ["low_high", "One low, one high"], ["high_high", "Both high-degree"]];
   const OPTIONS = {
     hub: [[1, "1"], [2, "2"], [5, "5"]],
     fraction: [[0.1, "10%"], [0.2, "20%"], [0.3, "30%"]],
@@ -153,103 +393,215 @@
   };
   const state = {
     explore: { hub: 1, fraction: 0.1, network: "closure50" },
-    recall: { hub: 5, fraction: 0.1, network: "closure50", rule: "low_degree_focused" },
+    recall: { hub: 5, fraction: 0.1, network: "closure50", rule: "random" },
   };
-  const find = (s, rule, method) => window.RESULTS.summary.find(r => r.network === s.network &&
-    r.hub === s.hub && r.fraction === s.fraction && r.rule === rule && r.method === method);
+  const find = (s, rule, m) => R.summary.find(r => r.network === s.network && r.hub === s.hub &&
+    r.fraction === s.fraction && r.rule === rule && r.method === m);
 
-  const NS = "http://www.w3.org/2000/svg";
-  const el = (tag, attrs, text) => {
-    const e = document.createElementNS(NS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    if (text != null) e.textContent = text;
-    return e;
-  };
+  // ---------- Tooltip ----------
+  const tip = document.getElementById("tip");
+  function showTip(e, text) {
+    tip.textContent = text; tip.classList.add("show");
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px"; tip.style.top = (e.clientY + 16) + "px";
+  }
+  const hideTip = () => tip.classList.remove("show");
 
-  // Horizontal grouped bars. Each group: a label row, then one bar per method.
-  // The axis runs to a round number above the largest value in the selection, and
-  // `right` keeps room for the value labels, so nothing is cut off at any width.
-  function bars(box, groups, { maxValue, tick, ref }) {
-    const W = box.clientWidth, left = 12, right = 52, barH = 14, gap = 4, labelH = 24, groupGap = 18, axisH = 26;
-    const step = tick.step(maxValue), maxV = Math.ceil(maxValue / step) * step || step;
-    const x = v => left + (v / maxV) * (W - left - right);
-    const groupH = labelH + METHODS.length * (barH + gap);
-    const H = groups.length * groupH + (groups.length - 1) * groupGap + axisH, bottom = H - axisH + 4;
-    const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
-    for (let t = 0; t <= maxV + 1e-9; t += step) {
-      svg.appendChild(el("line", { x1: x(t), x2: x(t), y1: 0, y2: bottom, stroke: "#e6e6e6" }));
-      svg.appendChild(el("text", { x: x(t), y: H - 6, "text-anchor": "middle", "font-size": 13, fill: "#666" }, tick.label(t)));
-    }
-    groups.forEach((group, g) => {
-      const y0 = g * (groupH + groupGap);
-      svg.appendChild(el("text", { x: left, y: y0 + 16, "font-size": 15, "font-weight": 600, fill: "#1a1a1a" }, group.label));
-      // Reference line beside the bars only, so it never crosses the group label.
-      if (ref != null) svg.appendChild(el("line", { x1: x(ref), x2: x(ref), y1: y0 + labelH - 2, y2: y0 + groupH,
-                                                    stroke: "#1a1a1a", "stroke-dasharray": "3 3" }));
-      group.items.forEach((d, i) => {
-        const y = y0 + labelH + i * (barH + gap);
-        const bar = el("rect", { x: left, y, width: Math.max(1, x(d.value) - left), height: barH, fill: d.color });
-        bar.appendChild(el("title", {}, d.title));
-        svg.appendChild(bar);
-        if (d.lo != null) svg.appendChild(el("line", { x1: x(d.lo), x2: x(d.hi), y1: y + barH / 2, y2: y + barH / 2, stroke: "#1a1a1a", "stroke-width": 1.2 }));
-        svg.appendChild(el("text", { x: x(d.hi ?? d.value) + 5, y: y + barH - 2, "font-size": 13, fill: "#1a1a1a",
-                                     "font-weight": d.bold ? 600 : 400 }, d.text));
-      });
-    });
-    box.replaceChildren(svg);
+  // ---------- Animated number ----------
+  function tween(el, to, fmt, ms = 650) {
+    const from = el._v ?? 0; el._v = to;
+    if (reduce || from === to) { el.firstChild.nodeValue = fmt(to); return; }
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+      el.firstChild.nodeValue = fmt(from + (to - from) * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
+  // ---------- Bar chart (HTML, animated) ----------
+  // Built once; later updates only change widths and labels so every change animates.
+  function makeChart(root, groups) {
+    root.innerHTML = "";
+    const gridlayer = document.createElement("div"); gridlayer.className = "gridlayer"; root.appendChild(gridlayer);
+    const cells = {};
+    groups.forEach(([gk], gi) => {
+      const g = document.createElement("div");
+      g.className = "group" + (gk === "overall" ? " overall" : "");
+      const label = document.createElement("div"); label.className = "glabel"; g.appendChild(label);
+      cells[gk] = { label, rows: {} };
+      METHODS.forEach(([mk, name, color]) => {
+        const row = document.createElement("div"); row.className = "row";
+        row.innerHTML = `<span class="rname">${name}</span><div class="track"><div class="fill" style="background:${color}"></div><div class="ci"></div></div><span class="val"> <span class="badge">BEST</span></span>`;
+        const c = { row, fill: row.querySelector(".fill"), ci: row.querySelector(".ci"), val: row.querySelector(".val"), tip: "" };
+        c.val.firstChild.nodeValue = "";
+        row.addEventListener("mousemove", e => showTip(e, c.tip));
+        row.addEventListener("mouseleave", hideTip);
+        cells[gk].rows[mk] = c; g.appendChild(row);
+      });
+      root.appendChild(g);
+    });
+    const axis = document.createElement("div"); axis.className = "axis-space"; root.appendChild(axis);
+    return { root, gridlayer, cells, ticks: [] };
+  }
+
+  function updateGrid(chart, maxV, step, fmt, ref) {
+    const n = Math.round(maxV / step);
+    const want = [];
+    for (let i = 0; i <= n; i++) want.push(i * step);
+    // Reuse tick elements so their positions animate.
+    while (chart.ticks.length < want.length) {
+      const gl = document.createElement("div"); gl.className = "gl";
+      const t = document.createElement("span"); t.className = "tick"; gl.appendChild(t);
+      gl.style.left = "100%"; chart.gridlayer.appendChild(gl); chart.ticks.push(gl);
+    }
+    chart.ticks.forEach((gl, i) => {
+      if (i < want.length) { gl.style.opacity = 1; gl.style.left = (want[i] / maxV * 100) + "%"; gl.firstChild.textContent = fmt(want[i]); }
+      else { gl.style.opacity = 0; gl.style.left = "100%"; }
+    });
+    if (ref != null) {
+      if (!chart.ref) { chart.ref = document.createElement("div"); chart.ref.className = "gl ref"; chart.gridlayer.appendChild(chart.ref); }
+      chart.ref.style.left = (ref / maxV * 100) + "%";
+    }
+  }
+
+  function niceStep(v, steps) { return steps.find(([lim]) => v > lim)[1]; }
+
+  // ---------- Explorer: AP / random ----------
+  const explore = makeChart(document.getElementById("chart-explore"), RULES);
   function drawExplore() {
     const s = state.explore;
-    const groups = RULES.map(([rule, label]) => ({ label, items: METHODS.map(([m, name, color]) => {
-      const d = find(s, rule, m), lo = d.lo / d.baseline, hi = d.hi / d.baseline;
-      return { value: d.lift, lo, hi, color, bold: d.rank === 1, text: `${d.lift.toFixed(1)}×`,
-               title: `${name}: ${d.lift.toFixed(1)}× random (95% interval ${lo.toFixed(1)}–${hi.toFixed(1)}×)` };
-    }) }));
-    const maxValue = Math.max(...groups.flatMap(g => g.items.map(d => d.hi)));
-    bars(document.getElementById("chart-explore"), groups, { maxValue, ref: 1,
-      tick: { step: v => v > 40 ? 10 : v > 20 ? 5 : v > 8 ? 2 : 1, label: t => `${t}×` } });
+    const data = RULES.map(([rule]) => METHODS.map(([m]) => find(s, rule, m)));
+    const maxRaw = Math.max(...data.flat().map(d => d.hi / d.baseline));
+    const step = niceStep(maxRaw, [[40, 10], [20, 5], [8, 2], [3, 1], [0, 0.5]]);
+    const maxV = Math.ceil(maxRaw / step) * step;
+    updateGrid(explore, maxV, step, t => `${+t.toFixed(1)}×`, 1);
+    RULES.forEach(([rule, label], gi) => {
+      const g = explore.cells[rule];
+      g.label.innerHTML = label;
+      METHODS.forEach(([m, name], mi) => {
+        const d = data[gi][mi], c = g.rows[m];
+        const lo = d.lo / d.baseline, hi = d.hi / d.baseline;
+        c.fill.style.width = (d.lift / maxV * 100) + "%";
+        c.ci.style.left = (lo / maxV * 100) + "%"; c.ci.style.width = ((hi - lo) / maxV * 100) + "%";
+        c.val.classList.toggle("best", d.rank === 1);
+        tween(c.val, d.lift, v => `${v.toFixed(1)}× `);
+        c.tip = `${name}, ${label}: ${d.lift.toFixed(1)}× random (95% interval ${lo.toFixed(1)}–${hi.toFixed(1)}×), rank ${d.rank} of 4`;
+      });
+    });
   }
 
+  // ---------- Degree groups: recall ----------
+  const recall = makeChart(document.getElementById("chart-recall"), GROUPS);
   function drawRecall() {
-    const s = state.recall, hidden = find(s, s.rule, METHODS[0][0]).hidden;
+    const s = state.recall;
+    const hidden = find(s, s.rule, METHODS[0][0]).hidden;
     const total = hidden.low_low + hidden.low_high + hidden.high_high;
-    const median = window.RESULTS.medians[`${s.network}|${s.hub.toFixed(1)}`];
-    document.getElementById("recall-setting").textContent =
-      `Showing only the hub weight ${s.hub} school, 10% hidden, with triangles. ` +
-      `Median degree ${median}: low-degree = ${Math.floor(median)} or fewer friends, high-degree = ${Math.floor(median) + 1} or more.`;
-    const item = (name, color, v) => ({ value: v, color, text: `${Math.round(v * 100)}%`,
-                                        title: `${name}: ${(v * 100).toFixed(1)}% found` });
-    const groups = [{ label: `All hidden friendships (${Math.round(total)})`,
-                      items: METHODS.map(([m, name, color]) => item(name, color, find(s, s.rule, m).overall)) }]
-      .concat(GROUPS.map(([g, label]) => ({
-        label: `${label} · ${Math.round(hidden[g])} hidden (${Math.round(100 * hidden[g] / total)}%)`,
-        items: METHODS.map(([m, name, color]) => item(name, color, find(s, s.rule, m).recall[g])) })));
-    const maxValue = Math.max(...groups.flatMap(g => g.items.map(d => d.value)));
-    bars(document.getElementById("chart-recall"), groups, { maxValue,
-      tick: { step: v => v > 0.4 ? 0.2 : 0.1, label: t => `${Math.round(t * 100)}%` } });
+    const median = R.medians[`${s.network}|${s.hub.toFixed(1)}`], cut = Math.floor(median);
+    const ruleName = RULES.find(r => r[0] === s.rule)[1];
+    document.getElementById("recall-setting").innerHTML =
+      `Hub weight <b>${s.hub}</b> school only · ${ruleName} hiding · low-degree = <b>≤ ${cut} friends</b>, high-degree = <b>≥ ${cut + 1}</b>`;
+    const val = (g, m) => { const d = find(s, s.rule, m); return g === "overall" ? d.overall : d.recall[g]; };
+    const maxRaw = Math.max(...GROUPS.flatMap(([g]) => METHODS.map(([m]) => val(g, m))));
+    const step = maxRaw > 0.3 ? 0.1 : maxRaw > 0.12 ? 0.05 : 0.02;
+    const maxV = Math.ceil(maxRaw / step) * step;
+    updateGrid(recall, maxV, step, t => `${Math.round(t * 100)}%`);
+    GROUPS.forEach(([g, label]) => {
+      const cell = recall.cells[g];
+      cell.label.innerHTML = g === "overall"
+        ? `${label} <small>· ${Math.round(total)} hidden</small>`
+        : `${label} <small>· ${Math.round(hidden[g])} hidden (${Math.round(100 * hidden[g] / total)}%)</small>`;
+      const vals = METHODS.map(([m]) => val(g, m)), best = Math.max(...vals);
+      METHODS.forEach(([m, name], i) => {
+        const v = vals[i], c = cell.rows[m];
+        c.fill.style.width = (v / maxV * 100) + "%";
+        c.ci.style.width = "0";
+        c.val.classList.toggle("best", v === best && v > 0);
+        tween(c.val, v * 100, x => `${Math.round(x)}% `);
+        c.tip = g === "overall"
+          ? `${name} finds ${(v * 100).toFixed(1)}% of all ${Math.round(total)} hidden friendships`
+          : `${name} finds ${(v * 100).toFixed(1)}% of the ${Math.round(hidden[g])} hidden ${label.toLowerCase()} friendships`;
+      });
+    });
   }
 
+  // ---------- Segmented controls with sliding thumb ----------
   const draw = { explore: drawExplore, recall: drawRecall };
-  document.querySelectorAll("[data-chart]").forEach(span => {
-    const chart = span.dataset.chart, key = span.dataset.key;
+  const segs = [];
+  function placeThumb(seg) {
+    const on = seg.querySelector('button[aria-pressed="true"]'), th = seg.querySelector(".thumb");
+    th.style.width = on.offsetWidth + "px"; th.style.transform = `translateX(${on.offsetLeft}px)`;
+  }
+  document.querySelectorAll(".seg").forEach(seg => {
+    const chart = seg.dataset.chart, key = seg.dataset.key;
+    const th = document.createElement("span"); th.className = "thumb"; seg.appendChild(th);
     OPTIONS[key].forEach(([value, label]) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.textContent = label;
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
       b.setAttribute("aria-pressed", String(state[chart][key] === value));
       b.addEventListener("click", () => {
         state[chart][key] = value;
-        span.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-        draw[chart]();
+        seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+        placeThumb(seg); draw[chart]();
       });
-      span.appendChild(b);
+      seg.appendChild(b);
     });
+    segs.push(seg);
   });
-  document.querySelectorAll(".legend").forEach(p => { p.innerHTML =
-    METHODS.map(([, label, color]) => `<span><i style="background:${color}"></i>${label}</span>`).join(" "); });
-  const drawAll = () => { drawExplore(); drawRecall(); };
-  drawAll();
-  window.addEventListener("resize", drawAll);
+  const placeAll = () => segs.forEach(placeThumb);
+  placeAll();
+  if (document.fonts) document.fonts.ready.then(placeAll);
+  window.addEventListener("resize", placeAll);
+
+  // ---------- Scroll reveal; charts grow in when first seen ----------
+  let exploreShown = false, recallShown = false;
+  const io = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      en.target.classList.add("in");
+      if (en.target.contains(explore.root) && !exploreShown) { exploreShown = true; setTimeout(drawExplore, 150); }
+      if (en.target.contains(recall.root) && !recallShown) { recallShown = true; setTimeout(drawRecall, 150); }
+      if (en.target.classList.contains("hero")) countUp();
+      io.unobserve(en.target);
+    });
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }) : null;
+  document.querySelectorAll(".reveal").forEach(el => io ? io.observe(el) : el.classList.add("in"));
+  if (!io) { drawExplore(); drawRecall(); countUp(); }
+  // Render the recall setting line immediately so the panel never looks empty.
+  drawRecallSettingOnly();
+  function drawRecallSettingOnly() {
+    const s = state.recall, median = R.medians[`${s.network}|${s.hub.toFixed(1)}`];
+    document.getElementById("recall-setting").innerHTML =
+      `Hub weight <b>${s.hub}</b> school only · Uniform hiding · low-degree = <b>≤ ${Math.floor(median)} friends</b>, high-degree = <b>≥ ${Math.floor(median) + 1}</b>`;
+  }
+
+  // ---------- Hero count-up ----------
+  let counted = false;
+  function countUp() {
+    if (counted) return; counted = true;
+    document.querySelectorAll("[data-count]").forEach(el => {
+      const to = +el.dataset.count, suf = el.dataset.suffix || "", comma = el.dataset.comma;
+      el.textContent = ""; el.appendChild(document.createTextNode("0"));
+      tween(el, to, v => (comma ? Math.round(v).toLocaleString("en-US") : Math.round(v)) + suf, 1100);
+    });
+  }
+
+  // ---------- Progress bar, nav state ----------
+  const bar = document.getElementById("progress"), nav = document.getElementById("nav");
+  const links = [...document.querySelectorAll("nav .links a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href")));
+  let ticking = false;
+  function onScroll() {
+    const h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.transform = `scaleX(${max > 0 ? h.scrollTop / max : 0})`;
+    nav.classList.toggle("scrolled", h.scrollTop > 8);
+    let active = -1;
+    sections.forEach((s, i) => { if (s.getBoundingClientRect().top < 120) active = i; });
+    links.forEach((a, i) => a.classList.toggle("active", i === active));
+    ticking = false;
+  }
+  window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
 })();
 </script>
 </body>
