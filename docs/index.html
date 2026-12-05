@@ -44,10 +44,20 @@
 <h2>Setup</h2>
 <p><strong>Simulated schools.</strong> All networks are simulated; no real students are involved. Each school has 500 students in 4 classes and is built in two steps:</p>
 <ol>
-  <li><strong>Class and popularity.</strong> Each pair of students becomes friends at random. Classmates are much more likely to connect (70% of friendships are within a class), and the chance grows with both students’ popularity weights. This is a degree-corrected stochastic block model. A hub weight of 1, 2 or 5 makes 20% of students that many times more popular.</li>
+  <li><strong>Class and popularity.</strong> Each pair of students becomes friends at random. Classmates are much more likely to connect (70% of friendships are within a class), and the chance grows with both students’ popularity weights. This is a degree-corrected stochastic block model.</li>
   <li><strong>Friends of friends.</strong> The other half of the friendships come from repeatedly picking a student and connecting two of their friends. This gives the network triangles, as real friendship networks have.</li>
 </ol>
 <p>On average each student has about 12 friends.</p>
+<p><strong>Hub weight.</strong> We generate three schools that differ in how unequal popularity is. Before any friendships are drawn, 20% of the students in each class are picked at random as <em>hubs</em>. A hub’s popularity weight equals the school’s hub weight, and everyone else has weight 1. A pair’s chance of becoming friends is proportional to the product of the two weights.</p>
+<table class="cutoffs">
+  <thead><tr><th>School</th><th>What it means</th><th>Friends per student</th></tr></thead>
+  <tbody>
+    <tr><td>Hub weight 1</td><td>Hubs have the same weight as everyone else, so there are no real hubs</td><td>1 to 35</td></tr>
+    <tr><td>Hub weight 2</td><td>A hub’s chance of befriending any given student is doubled</td><td>0 to 47</td></tr>
+    <tr><td>Hub weight 5</td><td>A hub’s chance is five times higher; a few students have many friends and most have few</td><td>0 to 62</td></tr>
+  </tbody>
+</table>
+<p>Each school is analyzed separately. Results are never pooled across schools.</p>
 <p><strong>Hiding rules.</strong> We hide 10%, 20% or 30% of the friendships. For a friendship between students A and B, let <em>d</em> = A’s friends + B’s friends, counted before hiding.</p>
 <ul>
   <li><strong>Uniform:</strong> every friendship has the same chance of being hidden.</li>
@@ -78,16 +88,18 @@
     <tr><td>Hub weight 5</td><td>7</td><td>7 or fewer friends (260 students)</td><td>8 or more (240)</td></tr>
   </tbody>
 </table>
-<p>For example, in the hub weight 5 school, a friendship between a student with 5 friends and one with 20 friends is “one low, one high.” Each hidden friendship falls into one of three groups:</p>
+<p>For example, in the hub weight 5 school, a friendship between a student with 5 friends and one with 20 friends is “one low, one high.” Low/high degree is not the same as being a hub. Hubs are picked at random before the network is built. Low/high is measured afterwards from each student’s actual friend count, so most hubs end up high-degree, but many high-degree students are not hubs.</p>
+<p>Each hidden friendship falls into one of three groups:</p>
 <ul>
   <li><strong>Both low-degree</strong> (low–low): both students have few friends.</li>
   <li><strong>One low, one high</strong> (low–high).</li>
   <li><strong>Both high-degree</strong> (high–high): both students have many friends.</li>
 </ul>
-<p>In this school, uniform hiding gives about two-thirds high–high friendships, because popular students take part in most friendships. Under low-degree-focused hiding, Jaccard finds 61% of the both-low friendships and Adamic–Adar finds none. Adamic–Adar does better on both-high friendships, at 16% against Jaccard’s 8%. Switch the hiding rule to see how the mix changes.</p>
+<p>The chart below shows one school at a time; choose it with the hub weight buttons. In the hub weight 5 school, uniform hiding gives about two-thirds high–high friendships, because popular students take part in most friendships. Under low-degree-focused hiding, Jaccard finds 61% of the both-low friendships and Adamic–Adar finds none. Adamic–Adar does better on both-high friendships, at 16% against Jaccard’s 8%. Switch the hiding rule to see how the mix changes.</p>
 <div class="controls">
+  <p>School (hub weight): <span data-chart="recall" data-key="hub"></span></p>
   <p>Hiding rule: <span data-chart="recall" data-key="rule"></span></p>
-  <p>Hub weight 5, 10% hidden, with triangles. Median degree: 7 friends.</p>
+  <p id="recall-setting"></p>
   <p class="legend"></p>
 </div>
 <figure>
@@ -202,6 +214,10 @@
   function drawRecall() {
     const s = state.recall, hidden = find(s, s.rule, METHODS[0][0]).hidden;
     const total = hidden.low_low + hidden.low_high + hidden.high_high;
+    const median = window.RESULTS.medians[`${s.network}|${s.hub.toFixed(1)}`];
+    document.getElementById("recall-setting").textContent =
+      `Showing only the hub weight ${s.hub} school, 10% hidden, with triangles. ` +
+      `Median degree ${median}: low-degree = ${Math.floor(median)} or fewer friends, high-degree = ${Math.floor(median) + 1} or more.`;
     const item = (name, color, v) => ({ value: v, color, text: `${Math.round(v * 100)}%`,
                                         title: `${name}: ${(v * 100).toFixed(1)}% found` });
     const groups = [{ label: `All hidden friendships (${Math.round(total)})`,
