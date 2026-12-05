@@ -39,7 +39,19 @@
 <p>Link predictors are usually tested by hiding random edges and checking which method finds them. Real data rarely lose edges at random. We hid the same number of friendships in three ways (uniform, hub-focused and low-degree-focused) in simulated school networks. Then we compared common neighbors, Jaccard, Adamic–Adar and preferential attachment by average precision.</p>
 
 <h2>Setup</h2>
-<p>Each school has 500 students in 4 classes, with about 12 friends each. A hub weight of 1, 2 or 5 controls how unequal popularity is. Half the friendships come from a friends-of-friends step, so the network has triangles. We hid 10%, 20% or 30% of friendships, with 20 random draws per setting.</p>
+<p><strong>Simulated schools.</strong> All networks are simulated; no real students are involved. Each school has 500 students in 4 classes and is built in two steps:</p>
+<ol>
+  <li><strong>Class and popularity.</strong> Each pair of students becomes friends at random. Classmates are much more likely to connect (70% of friendships are within a class), and the chance grows with both students’ popularity weights. This is a degree-corrected stochastic block model. A hub weight of 1, 2 or 5 makes 20% of students that many times more popular.</li>
+  <li><strong>Friends of friends.</strong> The other half of the friendships come from repeatedly picking a student and connecting two of their friends. This gives the network triangles, as real friendship networks have.</li>
+</ol>
+<p>On average each student has about 12 friends.</p>
+<p><strong>Hiding rules.</strong> We hide 10%, 20% or 30% of the friendships. For a friendship between students A and B, let <em>d</em> = A’s friends + B’s friends, counted before hiding.</p>
+<ul>
+  <li><strong>Uniform:</strong> every friendship has the same chance of being hidden.</li>
+  <li><strong>Hub-focused:</strong> the chance is proportional to <em>d</em>, so friendships between popular students are hidden more often.</li>
+  <li><strong>Low-degree-focused:</strong> the chance is proportional to 1/<em>d</em>, so friendships between less popular students are hidden more often.</li>
+</ul>
+<p>Every rule hides the same number of friendships, with no friendship picked twice. Each setting is repeated 20 times, and the four methods see only the friendships that remain.</p>
 <figure>
   <img src="figures/method.png" alt="A toy network drawn three times, with different hidden friendships under each hiding rule">
   <figcaption>The same toy network under each hiding rule. Dashed lines are hidden friendships; larger nodes have more friends.</figcaption>
@@ -53,15 +65,22 @@
 </figure>
 
 <h2>Why it happens</h2>
-<p>The two methods find different friendships. With these settings, Jaccard recovers 61% of hidden friendships between two low-degree students, and Adamic–Adar recovers none. Between two high-degree students, Adamic–Adar recovers 16% and Jaccard 8%. Switch the hiding rule to see how the mix of hidden friendships changes.</p>
+<p>The two methods are good at finding different friendships. To show this, we take the friendships a rule has <em>already hidden</em> and sort them into groups by how popular the two students are. Sorting happens after hiding and does not change which friendships were hidden. Even uniform hiding, which picks friendships completely at random, hides some friendships between popular students and some between less popular ones.</p>
+<p><strong>Low and high degree.</strong> A student’s degree is their number of friends in the full school, before anything is hidden. A student is <em>low-degree</em> if their degree is at or below the school’s median (7 friends in the school below) and <em>high-degree</em> if it is above. Each hidden friendship then falls into one of three groups:</p>
+<ul>
+  <li><strong>Both low-degree</strong> (low–low): both students have few friends.</li>
+  <li><strong>One low, one high</strong> (low–high).</li>
+  <li><strong>Both high-degree</strong> (high–high): both students have many friends.</li>
+</ul>
+<p>In this school, uniform hiding gives about two-thirds high–high friendships, because popular students take part in most friendships. Under low-degree-focused hiding, Jaccard finds 61% of the both-low friendships and Adamic–Adar finds none. Adamic–Adar does better on both-high friendships, at 16% against Jaccard’s 8%. Switch the hiding rule to see how the mix changes.</p>
 <div class="controls">
   <p>Hiding rule: <span data-chart="recall" data-key="rule"></span></p>
-  <p>Hub weight 5, 10% hidden, with triangles.</p>
+  <p>Hub weight 5, 10% hidden, with triangles. Median degree: 7 friends.</p>
   <p class="legend"></p>
 </div>
 <figure>
   <div class="chart" id="chart-recall"></div>
-  <figcaption>Share of hidden friendships found, by the two students' degrees. Low degree = at or below the median.</figcaption>
+  <figcaption>Share of the hidden friendships in each group that a method ranks among its top <em>k</em> guesses, where <em>k</em> is the total number hidden. The top group pools all hidden friendships. The group sizes are averages over 20 repeats.</figcaption>
 </figure>
 
 <h2>It holds on other networks</h2>
@@ -101,7 +120,7 @@
   const METHODS = [["common_neighbors", "Common neighbors", "#257de0"], ["jaccard", "Jaccard", "#f47230"],
                    ["adamic_adar", "Adamic–Adar", "#00b894"], ["preferential_attachment", "Preferential attachment", "#f2a600"]];
   const RULES = [["random", "Uniform"], ["hub_focused", "Hub-focused"], ["low_degree_focused", "Low-degree-focused"]];
-  const GROUPS = [["low_low", "Low–low"], ["low_high", "Low–high"], ["high_high", "High–high"]];
+  const GROUPS = [["low_low", "Both low-degree"], ["low_high", "One low, one high"], ["high_high", "Both high-degree"]];
   const OPTIONS = {
     hub: [[1, "1"], [2, "2"], [5, "5"]],
     fraction: [[0.1, "10%"], [0.2, "20%"], [0.3, "30%"]],
@@ -170,11 +189,14 @@
 
   function drawRecall() {
     const s = state.recall, hidden = find(s, s.rule, METHODS[0][0]).hidden;
-    const groups = GROUPS.map(([g, label]) => ({ label: `${label} (${Math.round(hidden[g])} hidden)`,
-      items: METHODS.map(([m, name, color]) => {
-        const v = find(s, s.rule, m).recall[g];
-        return { value: v, color, text: `${Math.round(v * 100)}%`, title: `${name}: ${(v * 100).toFixed(1)}% found` };
-      }) }));
+    const total = hidden.low_low + hidden.low_high + hidden.high_high;
+    const item = (name, color, v) => ({ value: v, color, text: `${Math.round(v * 100)}%`,
+                                        title: `${name}: ${(v * 100).toFixed(1)}% found` });
+    const groups = [{ label: `All hidden friendships (${Math.round(total)})`,
+                      items: METHODS.map(([m, name, color]) => item(name, color, find(s, s.rule, m).overall)) }]
+      .concat(GROUPS.map(([g, label]) => ({
+        label: `${label} · ${Math.round(hidden[g])} hidden (${Math.round(100 * hidden[g] / total)}%)`,
+        items: METHODS.map(([m, name, color]) => item(name, color, find(s, s.rule, m).recall[g])) })));
     const maxValue = Math.max(...groups.flatMap(g => g.items.map(d => d.value)));
     bars(document.getElementById("chart-recall"), groups, { maxValue,
       tick: { step: v => v > 0.4 ? 0.2 : 0.1, label: t => `${Math.round(t * 100)}%` } });
